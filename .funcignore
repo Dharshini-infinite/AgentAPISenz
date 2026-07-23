@@ -1,0 +1,8 @@
+.venv
+__pycache__
+.pytest_cache
+.python_packages
+tests
+conftest.py
+requirements-dev.txt
+function-package.zip

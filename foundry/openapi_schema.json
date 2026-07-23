@@ -1,0 +1,175 @@
+{
+  "openapi": "3.0.1",
+  "info": {
+    "title": "CodegenBackendSenz API",
+    "description": "Generates a scaffolded backend project (Python/FastAPI or .NET/ASP.NET Core) for a given entity and natural-language request.",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "https://codegen-backend-shruthi-bdbjgxgrakhad8dt.eastus-01.azurewebsites.net/api"
+    }
+  ],
+  "paths": {
+    "/generatebackendcode": {
+      "post": {
+        "operationId": "generateBackendCode",
+        "summary": "Generate a backend project scaffold in Python or .NET",
+        "description": "Given a natural-language request and an entity name, returns generated files for either a Python FastAPI backend or a .NET ASP.NET Core Web API backend.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["user_request"],
+                "properties": {
+                  "user_request": {
+                    "type": "string",
+                    "description": "Natural language description of what the backend should do, e.g. 'Manage products for an inventory system'."
+                  },
+                  "entity_name": {
+                    "type": "string",
+                    "description": "Singular PascalCase name of the primary entity/resource, e.g. 'Product'. Defaults to 'Item' if omitted.",
+                    "default": "Item"
+                  },
+                  "language": {
+                    "type": "string",
+                    "enum": ["python", "dotnet"],
+                    "description": "Target backend language/stack. 'python' generates a FastAPI project, 'dotnet' generates an ASP.NET Core Web API project. Defaults to 'python'.",
+                    "default": "python"
+                  },
+                  "framework": {
+                    "type": "string",
+                    "description": "Optional explicit framework override (e.g. 'fastapi' or 'aspnetcore'). If omitted, it is inferred from 'language'."
+                  },
+                  "include_tests": {
+                    "type": "boolean",
+                    "description": "Whether to include a generated test file alongside the source files.",
+                    "default": true
+                  },
+                  "database": {
+                    "type": "string",
+                    "description": "Target database. Accepts 'postgres', 'mysql', 'sqlserver', 'sqlite', or 'mongodb' (case-insensitive; common aliases like 'postgresql' and 'mongo' also work). Defaults to 'sqlite' if omitted -- only ask the user if they care which database to use, most don't for a scaffold.",
+                    "default": "sqlite"
+                  },
+                  "fields": {
+                    "type": "array",
+                    "description": "The entity's fields/columns beyond the auto-generated 'id'. Omit entirely to get a sensible single-'name'-field default -- only ask the user for a field list if they've described specific data the entity should hold (e.g. 'with a customer name and an amount').",
+                    "items": {
+                      "type": "object",
+                      "required": ["name", "type"],
+                      "properties": {
+                        "name": { "type": "string", "description": "Field name, e.g. 'customer_name'." },
+                        "type": {
+                          "type": "string",
+                          "enum": ["int", "string", "float", "bool", "datetime"],
+                          "description": "Field data type."
+                        },
+                        "required": {
+                          "type": "boolean",
+                          "description": "Whether the field is required (non-nullable). Defaults to false.",
+                          "default": false
+                        }
+                      }
+                    }
+                  },
+                  "endpoints": {
+                    "type": "array",
+                    "description": "Which REST operations to generate, as 'METHOD /path' strings, e.g. ['GET /invoices', 'GET /invoices/{id}', 'POST /invoices', 'PUT /invoices/{id}', 'DELETE /invoices/{id}']. Omit entirely for full CRUD (the default) -- only pass this if the user explicitly asked for a subset (e.g. 'just list and create, no update or delete').",
+                    "items": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Generated backend code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "string" },
+                    "scan_id": { "type": "string" },
+                    "tenant_id": { "type": "string" },
+                    "summary": { "type": "string" },
+                    "language": { "type": "string" },
+                    "framework": { "type": "string" },
+                    "database": { "type": "string", "description": "The resolved database the project was generated for (e.g. 'postgres', 'sqlite')." },
+                    "entity_name": { "type": "string" },
+                    "operations": {
+                      "type": "array",
+                      "description": "Which of list/get_one/create/update/delete were actually generated -- a subset only when 'endpoints' was passed narrower than full CRUD.",
+                      "items": { "type": "string" }
+                    },
+                    "lines_of_code": { "type": "integer" },
+                    "file_count": { "type": "integer" },
+                    "validation": {
+                      "type": "object",
+                      "properties": {
+                        "tests_present": { "type": "boolean" },
+                        "test_file_count": { "type": "integer" }
+                      }
+                    },
+                    "migrations_and_seed_enabled": {
+                      "type": "boolean",
+                      "description": "Whether Alembic/EF-schema scaffolding and a seed-data script were included in 'files' (an operator-level setting on the function itself, always true unless explicitly disabled)."
+                    },
+                    "blob_storage": {
+                      "type": "object",
+                      "description": "Where the generated project was archived. The full project is also zipped and uploaded here.",
+                      "properties": {
+                        "container": { "type": "string" },
+                        "blob_name": { "type": "string" },
+                        "status": { "type": "string", "enum": ["uploaded", "failed", "skipped"] },
+                        "url": { "type": "string", "description": "Direct blob URL to the generated project zip. Only present when status is 'uploaded'." },
+                        "error": { "type": "string", "description": "Only present when status is 'failed' or 'skipped'." }
+                      }
+                    },
+                    "workspace": {
+                      "type": "object",
+                      "description": "Result of writing the generated files to a pipeline workspace_path on disk, when one was provided in the request. 'skipped' when no workspace_path was given.",
+                      "properties": {
+                        "status": { "type": "string", "enum": ["written", "skipped", "failed"] }
+                      }
+                    },
+                    "api_files_generated": {
+                      "type": "boolean",
+                      "description": "True whenever generation succeeded, independent of where the files landed -- the flag a chained downstream tool's precondition should check."
+                    },
+                    "files": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "string" },
+                          "content": { "type": "string" }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request (missing or malformed body)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

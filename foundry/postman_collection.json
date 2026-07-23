@@ -1,0 +1,120 @@
+{
+  "info": {
+    "name": "CodegenBackendSenz - GenerateBackendCode",
+    "description": "Tests for the codegen-backend-shruthi Azure Function that generates Python (FastAPI) or .NET (ASP.NET Core) backend scaffolds.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "https://codegen-backend-shruthi-bdbjgxgrakhad8dt.eastus-01.azurewebsites.net/api/generatebackendcode"
+    }
+  ],
+  "item": [
+    {
+      "name": "Generate Python (FastAPI) backend",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": {
+          "raw": "{{base_url}}",
+          "host": ["{{base_url}}"]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"user_request\": \"Manage products for an inventory system\",\n  \"entity_name\": \"Product\",\n  \"language\": \"python\",\n  \"include_tests\": true\n}"
+        }
+      }
+    },
+    {
+      "name": "Generate .NET (ASP.NET Core) backend",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": {
+          "raw": "{{base_url}}",
+          "host": ["{{base_url}}"]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"user_request\": \"Manage products for an inventory system\",\n  \"entity_name\": \"Product\",\n  \"language\": \"dotnet\",\n  \"include_tests\": true\n}"
+        }
+      }
+    },
+    {
+      "name": "Missing user_request (expect 400)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": {
+          "raw": "{{base_url}}",
+          "host": ["{{base_url}}"]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"entity_name\": \"Product\",\n  \"language\": \"python\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Generate Python + Postgres with custom fields and partial CRUD",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": {
+          "raw": "{{base_url}}",
+          "host": ["{{base_url}}"]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"user_request\": \"Generate a minimal FastAPI Invoice backend using Postgres\",\n  \"entity_name\": \"Invoice\",\n  \"language\": \"python\",\n  \"database\": \"postgres\",\n  \"fields\": [\n    { \"name\": \"customer_name\", \"type\": \"string\", \"required\": true },\n    { \"name\": \"amount\", \"type\": \"float\", \"required\": true }\n  ],\n  \"endpoints\": [\"GET /invoices\", \"POST /invoices\", \"PUT /invoices/{id}\", \"DELETE /invoices/{id}\"],\n  \"include_tests\": true\n}"
+        },
+        "description": "Flat-body shape, but exercises the new database/fields/endpoints parameters. Expect 200, `database: \"postgres\"`, `operations` WITHOUT `\"get_one\"` (no GET /invoices/{id} was requested), `files` including `alembic/versions/0001_create_invoices_table.py` and `app/data/seed.py` (present unless the function's ENABLE_MIGRATIONS_AND_SEED is set to false), and `requirements.txt` containing `psycopg2-binary`."
+      }
+    },
+    {
+      "name": "Generate via pipeline envelope (Postgres Invoice)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": {
+          "raw": "{{base_url}}",
+          "host": ["{{base_url}}"]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"tenant_id\": \"sdlcaicoe\",\n  \"step_inputs\": {\n    \"entity\": \"Invoice\",\n    \"fields\": [\n      { \"name\": \"id\", \"type\": \"int\" },\n      { \"name\": \"customer_name\", \"type\": \"string\", \"required\": true },\n      { \"name\": \"amount\", \"type\": \"float\", \"required\": true }\n    ],\n    \"database\": \"postgres\",\n    \"language\": \"python\",\n    \"endpoints\": [\"GET /invoices\", \"POST /invoices\", \"PUT /invoices/{id}\", \"DELETE /invoices/{id}\"],\n    \"framework\": \"fastapi\",\n    \"include_tests\": true,\n    \"user_request\": \"Generate a minimal FastAPI Invoice backend\"\n  },\n  \"user_request\": \"Generate a minimal FastAPI Invoice backend, then a complete React invoice management web UI that consumes it.\",\n  \"prior_outputs\": {},\n  \"workspace_path\": null\n}"
+        },
+        "description": "The enveloped shape used by the external pipeline orchestrator (tenant_id/step_inputs/prior_outputs/workspace_path), as opposed to the flat body the Foundry conversational agent sends. Expect the same 200 response shape as the flat-body equivalent above -- this is the regression case for the original Invoice/Postgres request this feature was built against."
+      }
+    },
+    {
+      "name": "Generate .NET + MongoDB backend",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": {
+          "raw": "{{base_url}}",
+          "host": ["{{base_url}}"]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"user_request\": \"Generate a .NET Order backend using MongoDB\",\n  \"entity_name\": \"Order\",\n  \"language\": \"dotnet\",\n  \"database\": \"mongodb\",\n  \"fields\": [\n    { \"name\": \"customer\", \"type\": \"string\", \"required\": true }\n  ],\n  \"include_tests\": true\n}"
+        },
+        "description": "Expect 200, `database: \"mongodb\"`, files under `Models/`, `Controllers/`, `Dtos/`, `Repositories/` using `MongoDB.Driver`, plus `Data/EnsureIndexes.cs` and `Data/SeedData.cs` (present unless the function's ENABLE_MIGRATIONS_AND_SEED is set to false)."
+      }
+    }
+  ]
+}
